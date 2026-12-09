@@ -6,7 +6,7 @@ import { isFullNameComplete } from '@/lib/text'
 // componentes 'use client', así que nunca puede traer un import de VALOR de ahí.
 import type { EmploymentContractTokens, EmploymentContractRichBlocks, RichTextSegment } from '@/lib/google/contracts'
 
-export type CurrentEmployee = {
+export type CurrentEmployee = { // type usado para el manejo de data flexible a nivel de codigo (almacenar datos extraidos desde la BD), al igual que todos los export type que vienen en adelante
   id: string
   full_name: string
   email: string
@@ -15,7 +15,7 @@ export type CurrentEmployee = {
   isSuperAdmin: boolean
 }
 
-type CurrentEmployeeRaw = {
+type CurrentEmployeeRaw = {  // Este type es la información que se muestra en las tarjetas de pre-visualizacion dentro del modulo de colaboradores
   id: string
   full_name: string
   email: string
@@ -23,7 +23,7 @@ type CurrentEmployeeRaw = {
   employee_statuses: { code: string } | null
 }
 
-export async function getCurrentEmployee(): Promise<CurrentEmployee | null> {
+export async function getCurrentEmployee(): Promise<CurrentEmployee | null> { //Funcion que extrae la info para llenar currentEmployeeRaw 
   const { data: userData } = await supabase.auth.getUser()
   if (!userData.user) return null
 
@@ -39,7 +39,8 @@ export async function getCurrentEmployee(): Promise<CurrentEmployee | null> {
 
   if (error || !data) return null
 
-  const { data: isSuperAdminData } = await supabase.rpc('auth_is_super_admin')
+  const { data: isSuperAdminData } = await supabase.rpc('auth_is_super_admin') // rpc es un metodo de supabase para mandar a 
+  // llamar una funcion almacenada en este caso invoca la autenticación mediante RLS para la solicitud antes de devolver una respuesta 
 
   return {
     id: data.id,
@@ -53,7 +54,7 @@ export async function getCurrentEmployee(): Promise<CurrentEmployee | null> {
 
 // --- Apps / Home Menu / Gestión de Usuarios ---
 
-export type AppRow = {
+export type AppRow = { // Type (almacenamiento de data flexible) de la información de las Apps que residen en el home menu 
   id: number
   code: string
   label: string
@@ -62,7 +63,7 @@ export type AppRow = {
   href: string
 }
 
-export async function listApps(): Promise<AppRow[]> {
+export async function listApps(): Promise<AppRow[]> { // Extraccion de info desde BD para rellenar AppRow, esto es meramente visual 
   const { data, error } = await supabase
     .from('apps')
     .select('id, code, label, description, icon, href')
@@ -73,19 +74,23 @@ export async function listApps(): Promise<AppRow[]> {
   return data ?? []
 }
 
-export type EmployeeAccess = { isSuperAdmin: boolean; appCodes: string[]; subroles: Record<string, string | null> }
+export type EmployeeAccess = { isSuperAdmin: boolean; appCodes: string[]; subroles: Record<string, string | null> } 
+// Type que almacena los permisos de acceso, la identificacion de la App y los subroles asociados al permiso de acceso maestro (por eso puede ser null)
 
-export async function getEmployeeAccess(employeeId: string): Promise<EmployeeAccess> {
+export async function getEmployeeAccess(employeeId: string): Promise<EmployeeAccess> { 
+  // Extracción de la información del actual usuario para detectar todos sus parametros de inicio de sesión y determinar su acceso 
   const { data: isSuperAdminData } = await supabase.rpc('auth_is_super_admin')
   if (isSuperAdminData) {
     const apps = await listApps()
     return { isSuperAdmin: true, appCodes: apps.map((a) => a.code), subroles: {} }
   }
 
-  type AccessRow = { apps: { code: string } | null; subrole_code: string | null }
+  type AccessRow = { apps: { code: string } | null; subrole_code: string | null } 
+  //Type que almacena POR USUARIO, la visibilidad de las Apps exsistentes
+
   const { data, error } = await supabase
     .from('employee_app_access')
-    .select('apps ( code ), subrole_code')
+    .select('apps ( code ), subrole_code') 
     .eq('employee_id', employeeId)
     .returns<AccessRow[]>()
 
@@ -98,6 +103,10 @@ export async function getEmployeeAccess(employeeId: string): Promise<EmployeeAcc
   }
 
   return { isSuperAdmin: false, appCodes, subroles }
+
+  // appCodes: Extrae cada row.apps?.code y con .filter((code): code is string => !!code) 
+  // elimina undefined/null y le dice a TypeScript que el arreglo resultante es estrictamente 
+  // string[] (type predicate).
 }
 
 // Best-effort: un fallo al registrar auditoría nunca debe romper la acción real del usuario.
@@ -130,7 +139,7 @@ type EmployeeListRaw = {
   departments: { name: string } | { name: string }[] | null
   employee_statuses: { code: string; label: string } | { code: string; label: string }[] | null
 }
-export async function listEmployees(): Promise<EmployeeRow[]> {
+export async function listEmployees(): Promise<EmployeeRow[]> { // LISTA EMPLEADOS QUE QUEREMOS MEJORAR 
   // 1. Consulta principal pidiendo manager_id en lugar de intentar el self-join
   const { data, error } = await supabase
     .from('employees')
@@ -661,7 +670,7 @@ type EquipmentWithValueListRaw = {
   current_value: number | null
 }
 
-export async function listAllEquipment(): Promise<EquipmentListRow[]> {
+export async function listAllEquipment(): Promise<EquipmentListRow[]> { // LISTA EMPLEADOS QUE QUEREMOS MEJORAR 
   const { data: rows, error } = await supabase
     .from('equipment_with_value')
     .select('id, device_name, brand, color, processor, ram, storage, serial_number, asset_code, employee_id, assignment_status_id, current_value')
@@ -1030,7 +1039,7 @@ type AccessoryRawFull = {
 type EquipmentLinkRaw = { id: string; device_name: string; employee_id: string | null }
 type AccessoryStatusRaw = { id: number; code: string; label: string; color: string }
 
-export async function listAllAccessories(): Promise<AccessoryListRow[]> {
+export async function listAllAccessories(): Promise<AccessoryListRow[]> { // LISTA EMPLEADOS QUE QUEREMOS MEJORAR 
   const { data: rows, error } = await supabase
     .from('equipment_accessories')
     .select('id, name, asset_code, equipment_id, employee_id, status_id')
@@ -1475,7 +1484,7 @@ export async function listUserProfiles(): Promise<UserProfileRow[]> {
   })
 }
 
-export async function listEmployeesWithoutProfile(): Promise<ManagerOption[]> {
+export async function listEmployeesWithoutProfile(): Promise<ManagerOption[]> { // LISTA EMPLEADOS QUE QUEREMOS MEJORAR 
   const [allEmployees, { data: profiles, error }] = await Promise.all([
     listManagerOptions(),
     supabase.from('dashboard_user_profiles').select('employee_id').returns<{ employee_id: string }[]>(),
